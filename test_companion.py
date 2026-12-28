@@ -297,6 +297,22 @@ class TestCompanion(unittest.TestCase):
         result=advice(parse_item(raw),self.p)
         self.assertEqual(result['source'],'local')
         self.assertNotIn(result['verdict'],('SELL','DISENCHANT','SALVAGE','EQUIP'))
+    def test_provider_switch_and_chatgpt_routing(self):
+        account='a'*32
+        with patch.object(app.CHATGPT,'connected',return_value=True),patch.object(app.CHATGPT,'models',return_value=[{'slug':'gpt-test','name':'GPT Test'}]),patch.object(app.CHATGPT,'complete',return_value={'ok':True}) as mock:
+            app.RT['auto']=True
+            app.post('/api/ai/provider',{'provider':'chatgpt','account':account})
+            self.assertFalse(app.RT['auto'])
+            result=app.post('/api/models',{})
+            model='chatgpt:'+account+':gpt-test'
+            self.assertEqual(result['models'],[model]);self.assertEqual(app.DB['model'],model)
+            self.assertEqual(app.complete('test',model),{'ok':True})
+            mock.assert_called_once_with(account,'gpt-test','test',None)
+            with self.assertRaises(ValueError):app.post('/api/settings',{'model':'gemini-other'})
+            app.post('/api/ai/provider',{'provider':'local'})
+            self.assertFalse(app.ai_ready());self.assertEqual(app.DB['model'],'')
+            app.post('/api/ai/provider',{'provider':'gemini'})
+            self.assertEqual(app.DB['model'],'gemini-test')
     def test_guide_host_guard(self):
         with self.assertRaises(ValueError): app.fetch_guide('https://127.0.0.1/poe-2/')
 if __name__=='__main__': unittest.main()

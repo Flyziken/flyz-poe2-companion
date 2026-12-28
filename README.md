@@ -68,3 +68,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 - Path of Exile and Path of Exile 2 are trademarks of Grinding Gear Games. This independent community project is not affiliated with, endorsed by or sponsored by Grinding Gear Games, Google or Mobalytics.
 
 Original application source is [MIT licensed](LICENSE). Third-party data, trademarks, guide content and game assets are not licensed by this repository; respect their respective terms. Generic equipment illustrations are illustrative, not official game item art.
+
+
+## v0.8.0 — AI providers (preview)
+Choose Local Engine, Gemini API, or the official [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) flow in Settings. For ChatGPT, run Install-ChatGPT.bat (or python3 -m pip install -r requirements-chatgpt.txt), restart, select Continue with ChatGPT, consent to plan usage, then select Use this account to fetch the account model catalog. Eligible plan limits apply; no API key is required. OAuth credentials are kept outside state/backup JSON in a Windows DPAPI-protected file (owner-only file on Unix). Image inputs are supported when the chosen model accepts images; video requires Gemini. Local loot advice remains on AI errors; the app never silently switches to another paid provider. Provider changes turn off automatic AI.

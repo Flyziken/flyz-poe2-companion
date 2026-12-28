@@ -7,6 +7,7 @@ from urllib.parse import urlparse, urlencode, quote, parse_qs
 from urllib.request import Request, urlopen, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
 from core import *
+from chatgpt_oauth import ChatGPT
 from local_engine import advice as offline_advice, stash_candidates
 from inventory import copied_row, media_rows, ScanCommit
 from secure_key import load_key, remember_key, forget_key
@@ -21,6 +22,7 @@ DATA.mkdir(parents=True,exist_ok=True)
 LOCK=threading.RLock()
 TOKEN=secrets.token_urlsafe(32)
 KEY_FILE=DATA/'gemini.dpapi'
+CHATGPT=ChatGPT(DATA)
 KEY_ERROR=''
 try: KEY=os.environ.get('GEMINI_API_KEY','') or load_key(KEY_FILE)
 except Exception: KEY=''; KEY_ERROR='Saved key could not be opened. Enter it again.'
@@ -161,6 +163,32 @@ def fetch_guide(url):
     if len(text)<400: raise ValueError('Guide is incomplete or loaded by JavaScript. Paste the selected variant text manually.')
     return {'title':''.join(parser.t)[:180],'guide':text[:30000],'warning':'Variant and passive tree completeness not verified. Review the guide and add missing text.'}
 
+def provider():
+    return DB.get('ai_provider','gemini')
+def chatgpt_model(model):
+    m=re.fullmatch(r'chatgpt:([a-f0-9]{32}):([A-Za-z0-9_.-]{1,100})',str(model))
+    return m.groups() if m else None
+def ai_ready(model=None):
+    model=DB.get('model','') if model is None else model
+    gpt=chatgpt_model(model)
+    return CHATGPT.connected(gpt[0]) if gpt else bool(KEY and re.fullmatch(r'gemini[\w.\-]+',str(model)))
+def set_provider(name,account=''):
+    if name not in ('local','gemini','chatgpt'):raise ValueError('Unknown AI provider.')
+    if name=='chatgpt' and not CHATGPT.connected(account):raise ValueError('Connect ChatGPT and grant plan usage first.')
+    old=provider(); old_account=DB.get('chatgpt_account','')
+    prev=DB.setdefault('provider_models',{})
+    if old=='gemini':prev['gemini']=DB.get('model','')
+    elif old=='chatgpt' and old_account:prev['chatgpt:'+old_account]=DB.get('model','')
+    DB['ai_provider']=name
+    if name=='chatgpt':
+        DB['chatgpt_account']=account
+        DB['model']=prev.get('chatgpt:'+account,'')
+    elif name=='gemini':DB['model']=prev.get('gemini','')
+    else:DB['model']=''
+    if old!=name or (name=='chatgpt' and old_account!=account):
+        RT['auto']=False;DB.setdefault('clipboard_preferences',{})['auto']=False
+    RT['models']=[];RT['model_names']={};save()
+
 def gemini_request(endpoint,body=None):
     if not KEY: raise ValueError('Gemini API key required.')
     req=Request('https://generativelanguage.googleapis.com/v1beta/'+endpoint, data=json.dumps(body).encode() if body is not None else None,headers={'x-goog-api-key':KEY,'Content-Type':'application/json'},method='POST' if body is not None else 'GET')
@@ -178,6 +206,9 @@ def models():
         if not token: break
     return sorted(set(result),key=lambda n:('flash' not in n,'preview' in n,'lite' in n,n))
 def complete(prompt, model, image=None):
+    gpt=chatgpt_model(model)
+    if gpt:return CHATGPT.complete(*gpt,prompt,image)
+    if not model:raise ValueError("Choose an AI provider and model, or use local loot analysis.")
     if not re.fullmatch(r'gemini[\w.\-]+',model): raise ValueError('Select a valid Gemini model.')
     parts=[{'text':prompt}]
     if image:
@@ -383,7 +414,7 @@ def make_record(raw,auto=False):
         checks=local_verdict(item,p); checks['advice']=offline_advice(item,p,checks)
         rec={'id':uid(),'profile_id':p['id'],'time':now(),'item':item,'local':checks,'analysis':None,'status':'local'}
         DB['history'].insert(0,rec); DB['history']=DB['history'][:120]; RT['selected']=rec['id']; save()
-    if auto and KEY and DB['model']: enqueue_analysis(rec['id'])
+    if auto and ai_ready(): enqueue_analysis(rec['id'])
     return rec['id']
 def find_record(id):
     return next((r for r in DB['history'] if r['id']==id),None)
@@ -394,7 +425,7 @@ def enqueue_analysis(rid):
     with LOCK:
         rec=find_record(rid)
         if not rec: raise ValueError('Item record not found.')
-        if not KEY or not DB['model']: raise ValueError('Gemini key and model required.')
+        if not ai_ready(): raise ValueError('Choose a connected AI provider and model.')
         if rec['status']=='queued': return
         ps=copy.deepcopy(list(DB['profiles'].values())); model=DB['model']
         if not any(p['id']==rec['profile_id'] for p in ps): raise ValueError('Character not found.')
@@ -597,13 +628,31 @@ def remember_chat(p,message,result):
         memory.append({'id':uid(),'text':quote,'source':message['id'],'time':message['time']})
 
 def response_state():
-    with LOCK: return {'db':copy.deepcopy(DB),'runtime':copy.deepcopy(RT),'has_key':bool(KEY),'saved_key':KEY_FILE.exists(),'key_error':KEY_ERROR,'slots':SLOTS,'meta_build_library':META_BUILDS}
+    with LOCK: return {'db':copy.deepcopy(DB),'runtime':copy.deepcopy(RT),'has_key':ai_ready(),'gemini_has_key':bool(KEY),'chatgpt':CHATGPT.status(),'provider':provider(),'saved_key':KEY_FILE.exists(),'key_error':KEY_ERROR,'slots':SLOTS,'meta_build_library':META_BUILDS}
 def post(path,data):
     global KEY,KEY_ERROR
-    if path=='/api/models':
-        found=models()
+    if path=='/api/ai/provider':
+        with LOCK:set_provider(str(data.get('provider','')),str(data.get('account','')))
+        return {'ok':True}
+    if path=='/api/ai/chatgpt/connect':
+        CHATGPT.start(data.get('account') or None)
+        return {'ok':True}
+    if path=='/api/ai/chatgpt/signout':
+        account=str(data.get('account',''))
         with LOCK:
-            RT['models']=found
+            if RT['busy']:raise ValueError('Wait for pending jobs.')
+            if provider()=='chatgpt' and DB.get('chatgpt_account')==account:set_provider('local')
+        CHATGPT.signout(account)
+        return {'ok':True}
+    if path=='/api/models':
+        with LOCK: selected=provider(); account=DB.get('chatgpt_account','')
+        if selected=='local':raise ValueError('Select an AI provider first.')
+        if selected=='chatgpt':
+            choices=CHATGPT.models(account);found=['chatgpt:'+account+':'+m['slug'] for m in choices]
+        else:choices=[];found=models()
+        with LOCK:
+            if provider()!=selected or (selected=='chatgpt' and DB.get('chatgpt_account')!=account):raise ValueError('Provider changed; fetch models again.')
+            RT['models']=found;RT['model_names']={v:m['name'] for v,m in zip(found,choices)}
             if found and DB['model'] not in found: DB['model']=found[0]; save()
         return {'models':found}
     if path=='/api/local/stash-review':
@@ -778,7 +827,10 @@ def post(path,data):
                 KEY=new_key; KEY_ERROR=''
             if data.get('clear_key'): KEY=''; forget_key(KEY_FILE); KEY_ERROR=''
             if data.get('model'):
-                if not re.fullmatch(r'gemini[\w.\-]+',str(data['model'])): raise ValueError('Invalid model name.')
+                v=str(data['model'])
+                if provider()=='chatgpt':
+                    if v not in RT.get('models',[]) or not chatgpt_model(v) or chatgpt_model(v)[0]!=DB.get('chatgpt_account'):raise ValueError('Choose a fetched model for the connected ChatGPT account.')
+                elif provider()!='gemini' or not re.fullmatch(r'gemini[\w.\-]+',v):raise ValueError('Invalid model name.')
                 DB['model']=data['model']
             save()
         elif path=='/api/guide/import':
@@ -845,7 +897,7 @@ def post(path,data):
             scan=DB.get('scan') or {}
             if scan.get('status') not in ('collecting','review') or not scan['rows']: raise ValueError('Scan items first.')
             if data.get('ai'):
-                if not KEY or not DB['model']: raise ValueError('Gemini key and model required.')
+                if not ai_ready(): raise ValueError('Choose a connected AI provider and model.')
                 enqueue('scan',(scan['id'],copy.deepcopy(scan['rows']),copy.deepcopy(list(DB['profiles'].values())),DB['model'])); scan['status']='queued'
             else: scan['status']='review'
             scan.pop('error',None); save()

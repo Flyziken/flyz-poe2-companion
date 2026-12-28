@@ -24,3 +24,7 @@ guide_media/
 .v*-stage/
 .DS_Store
 Thumbs.db
+
+chatgpt-auth.json
+chatgpt-host.json
+chatgpt-auth.dpapi
