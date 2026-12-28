@@ -1,0 +1,34 @@
+{
+  "name": "Fixture character",
+  "build_name": "Synthetic melee test",
+  "stage": "Act 3",
+  "equipped": {
+    "Weapon": {
+      "raw": "Item Class: Two Hand Swords\nRarity: Rare\nFixture Edge\nExample Longsword\n--------\nPhysical Damage: 90-110\nAttacks per Second: 1.20\n+3 to Level of all Melee Skills\n--------\nItem Level: 40"
+    },
+    "Helmet": {
+      "raw": "Item Class: Helmets\nRarity: Rare\nFixture Helm\nExample Helmet\n--------\nArmour: 50\n--------\nItem Level: 40"
+    },
+    "Body Armour": {
+      "raw": "Item Class: Body Armours\nRarity: Rare\nFixture Armour\nExample Armour\n--------\nEvasion Rating: 200\n+60 to maximum Life\n--------\nItem Level: 40"
+    },
+    "Gloves": {
+      "raw": "Item Class: Gloves\nRarity: Rare\nFixture Gloves\nExample Gloves\n--------\nArmour: 20\n--------\nItem Level: 40"
+    },
+    "Boots": {
+      "raw": "Item Class: Boots\nRarity: Rare\nFixture Boots\nExample Boots\n--------\nArmour: 20\n--------\nItem Level: 40"
+    },
+    "Belt": {
+      "raw": "Item Class: Belts\nRarity: Rare\nFixture Belt\nExample Belt\n--------\n+10 to maximum Life\n--------\nItem Level: 40"
+    },
+    "Amulet": {
+      "raw": "Item Class: Amulets\nRarity: Rare\nFixture Pendant\nExample Amulet\n--------\n+8 to Strength\n--------\nItem Level: 40"
+    },
+    "Ring 1": {
+      "raw": "Item Class: Rings\nRarity: Rare\nFixture Ring A\nExample Ring\n--------\n+10% to Fire Resistance\n--------\nItem Level: 40"
+    },
+    "Ring 2": {
+      "raw": "Item Class: Rings\nRarity: Rare\nFixture Ring B\nExample Ring\n--------\n+15% to Cold Resistance\n--------\nItem Level: 40"
+    }
+  }
+}

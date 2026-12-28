@@ -1,0 +1,116 @@
+{
+  "patch": "1.0",
+  "as_of": "2026-12-28",
+  "tier_source": "https://mobalytics.gg/poe-2/tier-list",
+  "scope": "Dated example league-starter links covering ten classes, not an authoritative current ranking or complete guide. Tier refers to ascendancy, not individual build performance. Signals are short suggestions to verify against the source; hypothetical builds are not actual characters. Ordinary compatibility is not a reason to keep an item.",
+  "builds": [
+    {
+      "id": "warrior-titan-aftershock",
+      "class": "Warrior",
+      "ascendancy": "Titan",
+      "build": "Aftershock / Armour",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/carnarius-behemoth-aftershock-armour-stacking-titan",
+      "signals": "High physical hits and armour scaling; melee/slam and stun synergy."
+    },
+    {
+      "id": "ranger-pathfinder-poison",
+      "class": "Ranger",
+      "ascendancy": "Pathfinder",
+      "build": "Poison Blade Vortex",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/acidic-concoction-pathfinder",
+      "signals": "Poison and Blade Vortex; check poison/chaos and duration modifiers against the skill."
+    },
+    {
+      "id": "sorc-chronomancer-incinerate",
+      "class": "Sorceress",
+      "ascendancy": "Chronomancer",
+      "build": "Incinerate / Nova",
+      "tier": "B",
+      "url": "https://mobalytics.gg/poe-2/builds/incinerate-frostflame-nova-oil-grenade-chronomancer",
+      "signals": "Incinerate and infusion/Nova interactions; check caster and elemental modifiers."
+    },
+    {
+      "id": "merc-gemling-cyclone",
+      "class": "Mercenary",
+      "ascendancy": "Gemling Legionnaire",
+      "build": "Cyclone",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/sanavixx-cyclone-gemling-guide",
+      "signals": "Cyclone movement and attack scaling; verify Hiltless synergy, strength and skill levels. Work in progress."
+    },
+    {
+      "id": "monk-chayula-trap",
+      "class": "Monk",
+      "ascendancy": "Acolyte of Chayula",
+      "build": "Chaos Trap",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/chaos-trapper-chayula-league-starter",
+      "signals": "Chaos-themed trap setup; check trap and chaos modifiers."
+    },
+    {
+      "id": "huntress-spirit-zoo",
+      "class": "Huntress",
+      "ascendancy": "Spirit Walker",
+      "build": "Companion Zoo",
+      "tier": "A",
+      "url": "https://mobalytics.gg/poe-2/builds/companion-huntress-league-starter",
+      "signals": "Companion/minion levels, spirit and related modifiers; verify weapon set."
+    },
+    {
+      "id": "druid-shaman-bear",
+      "class": "Druid",
+      "ascendancy": "Shaman",
+      "build": "Bear",
+      "tier": "A",
+      "url": "https://mobalytics.gg/poe-2/builds/bear-druid-build-league-starter-to-endgame",
+      "signals": "Bear transformation and melee; verify talisman and physical attack compatibility."
+    },
+    {
+      "id": "duelist-master-cyclone",
+      "class": "Duelist",
+      "ascendancy": "Master-at-Arms",
+      "build": "Cyclone / Charged Slash",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/cyclone-duelist-build-leveling-starter",
+      "signals": "Cyclone and Charged Slash; sword damage, melee skill levels and compatible weapon set."
+    },
+    {
+      "id": "witch-infernalist-ed",
+      "class": "Witch",
+      "ascendancy": "Infernalist",
+      "build": "Essence Drain / Contagion",
+      "tier": "A",
+      "url": "https://mobalytics.gg/poe-2/builds/edc-blackflame-infernalist-league-starter-to-endgame",
+      "signals": "Chaos spell levels, spell/chaos damage, life and resistances; verify guide."
+    },
+    {
+      "id": "shadow-infiltrator-viper",
+      "class": "Shadow",
+      "ascendancy": "Infiltrator",
+      "build": "Whirling Viper",
+      "tier": "S",
+      "url": "https://mobalytics.gg/poe-2/builds/screamhearts-shadow-daggers-build-guide",
+      "signals": "Daggers and compatible mods; verify skill, poison/attack mechanics and stage."
+    },
+    {
+      "id": "druid-oracle-plant",
+      "class": "Druid",
+      "ascendancy": "Oracle",
+      "build": "Plant Entangle",
+      "tier": "B",
+      "url": "https://mobalytics.gg/poe-2/builds/plant-oracle-druid-leveling-build-guide",
+      "signals": "Entangle and Thrashing Vines; spell/physical levels, spell damage and cast speed; verify interactions."
+    },
+    {
+      "id": "shadow-assassin-eclipse",
+      "class": "Shadow",
+      "ascendancy": "Assassin",
+      "build": "Eclipse Dagger",
+      "tier": "B",
+      "url": "https://mobalytics.gg/poe-2/builds/scorpius-shadow-league-starter",
+      "signals": "Dual daggers, physical damage, melee levels and attack speed; verify stage-specific setup."
+    }
+  ]
+}
