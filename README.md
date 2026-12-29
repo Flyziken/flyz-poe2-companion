@@ -88,3 +88,9 @@ Paste, drop or select up to 10 images (12 MB combined) in chat and character scr
 ## v0.9.2 — Inline reply cards
 
 Select an excerpt in an AI response and click Reply. Add multiple independent reply cards and send them in one request. Each reply retains its source turn and selected excerpt.
+
+## v0.9.3 — Readable chat and anchored item inspector
+
+Trade recommendations request clear tables; existing explicit min/max trade filter lists are formatted locally without inventing values. Item references open a compact, viewport-aware popup near the clicked reference.
+
+The chat composer automatically grows with typed and pasted text, then collapses after sending.

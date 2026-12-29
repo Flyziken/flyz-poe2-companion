@@ -414,6 +414,12 @@ class TestCompanion(unittest.TestCase):
             result=app.post('/api/chat',{'replies':[row]})
             self.assertEqual(result['replies'],[row])
             self.assertEqual(call.call_count,1)
+    def test_chat_trade_format_guidance(self):
+        with patch('app.complete',return_value={'answer':'ok','scope':'character'}) as call:
+            app.post('/api/chat',{'question':'Trade filter for belts','scope':'character'})
+            prompt=call.call_args.args[0]
+            self.assertIn('Filter | Min | Max | Note',prompt)
+            self.assertIn('do not invent numbers',prompt)
     def test_guide_host_guard(self):
         with self.assertRaises(ValueError): app.fetch_guide('https://127.0.0.1/poe-2/')
 if __name__=='__main__': unittest.main()
