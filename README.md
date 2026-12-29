@@ -94,3 +94,6 @@ Select an excerpt in an AI response and click Reply. Add multiple independent re
 Trade recommendations request clear tables; existing explicit min/max trade filter lists are formatted locally without inventing values. Item references open a compact, viewport-aware popup near the clicked reference.
 
 The chat composer automatically grows with typed and pasted text, then collapses after sending.
+
+
+v0.9.4: Item cards group implicit and explicit modifiers, retain provided tiers and show copied listing prices separately. The live loot AI action is in the header; transient announcements appear in the top bar without shifting content. Long or multiline user messages use the full chat width.
