@@ -224,7 +224,7 @@ class TestCompanion(unittest.TestCase):
         self.p['chat']=[{'question':'Old decision '+str(i),'answer':'Remember '+str(i),'scope':'character','time':str(i).zfill(3)} for i in range(75)]
         question=('INT is now 24. '+'long text '*1000).strip()
         image={'mime':'image/png','data':'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXz0AAAAASUVORK5CYII='}
-        def fake(prompt,model,im):
+        def fake(prompt,model,im,effort=None):
             self.assertEqual(im,image)
             self.assertIn('Old decision 0',prompt)
             self.assertIn(question,prompt)
@@ -315,6 +315,40 @@ class TestCompanion(unittest.TestCase):
             self.assertFalse(app.ai_ready());self.assertEqual(app.DB['model'],'')
             app.post('/api/ai/provider',{'provider':'gemini'})
             self.assertEqual(app.DB['model'],'gemini-test')
+    def test_effort_routing_and_independent_chat_model(self):
+        model='gemini-helium';other='gemini-4-carbon'
+        app.DB['model']=model;app.RT['models']=[model,other]
+        response={'candidates':[{'content':{'parts':[{'text':'{}'}]}}]}
+        with patch('app.gemini_request',return_value=response) as call:
+            app.complete('loot',model)
+            self.assertEqual(call.call_args.args[1]['generationConfig']['thinkingConfig'],{'thinkingLevel':'LOW'})
+            app.complete('guide',model,effort='high')
+            self.assertEqual(call.call_args.args[1]['generationConfig']['thinkingConfig'],{'thinkingLevel':'HIGH'})
+            app.complete('older','gemini-2.5-pro',effort='medium')
+            self.assertEqual(call.call_args.args[1]['generationConfig']['thinkingConfig'],{'thinkingBudget':4096})
+            app.complete('unknown','gemini-test')
+            self.assertNotIn('thinkingConfig',call.call_args.args[1]['generationConfig'])
+        with patch('app.complete',return_value={'answer':'OK','scope':'general'}) as call:
+            result=app.post('/api/chat',{'question':'test','scope':'general','model':other})
+            self.assertEqual(call.call_args.kwargs['effort'],'medium')
+            self.assertEqual(result['model'],other);self.assertEqual(result['effort'],'medium')
+            self.assertEqual(app.DB['model'],model)
+            with self.assertRaises(ValueError):app.post('/api/chat',{'question':'test','model':'gemini-unlisted'})
+            with self.assertRaises(ValueError):app.post('/api/chat',{'question':'test','effort':'invalid'})
+        self.assertEqual(app.resolve_effort('gemini-3-pro-preview','medium'),'low')
+        self.assertEqual(app.resolve_effort('gemini-test','medium'),'auto')
+        with patch('app.complete',return_value={'summary':'plan'}) as call:
+            self.p['notes']='guide target'
+            app.post('/api/plan',{})
+            self.assertEqual(call.call_args.kwargs['effort'],'high')
+        self.assertEqual(app.response_state()['effort_options'][model],['minimal','low','medium','high','xhigh'])
+    def test_chatgpt_low_and_medium_effort(self):
+        account='a'*32;model='chatgpt:'+account+':gpt-6.2-sol'
+        with patch.object(app.CHATGPT,'complete',return_value={'ok':True}) as mock:
+            app.complete('loot',model)
+            mock.assert_called_with(account,'gpt-6.2-sol','loot',None,effort='low')
+            app.complete('chat',model,effort='medium')
+            mock.assert_called_with(account,'gpt-6.2-sol','chat',None,effort='medium')
     def test_guide_host_guard(self):
         with self.assertRaises(ValueError): app.fetch_guide('https://127.0.0.1/poe-2/')
 if __name__=='__main__': unittest.main()

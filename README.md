@@ -76,3 +76,7 @@ Choose Local Engine, Gemini API, or the official [Sign in with ChatGPT](https://
 ## v0.8.1 — Provider-aware UI
 
 Provider-neutral actions and accurate AI attribution in chat, gear reviews, memory summaries and loot. Legacy results without model metadata remain labeled AI.
+
+## v0.9.0 — AI effort and independent chat model
+
+Chat uses Medium, build guide interpretation High, other AI jobs Low where supported. Chat model and effort can be selected independently without changing the global model. Unknown models use provider defaults.

@@ -209,13 +209,17 @@ class ChatGPT:
         choices=[{'slug':m['slug'],'name':str(m.get('display_name') or m['slug'])} for m in payload.get('models',[]) if m.get('visibility')=='list' and isinstance(m.get('slug'),str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,100}',m['slug'])]
         with self.lock:self.models_by_account[account]=choices
         return choices
-    def complete(self,account,model,prompt,image=None):
+    def complete(self,account,model,prompt,image=None,effort=None):
         token=self.access(account)
         content=[{'type':'input_text','text':prompt+'\nReturn only valid JSON, without Markdown fences.'}]
         for im in (image if isinstance(image,list) else [image] if image else []):
             if im.get('mime') not in ('image/png','image/jpeg','image/webp'):raise ValueError('ChatGPT supports image inputs here, not video. Use Gemini for video.')
             content.append({'type':'input_image','image_url':'data:'+im['mime']+';base64,'+im['data']})
-        with request(RESOURCE+'/responses',{'model':model,'input':[{'role':'user','content':content}],'store':False,'stream':True},token=token,stream=True) as resp:return parse_sse(resp)
+        body={'model':model,'input':[{'role':'user','content':content}],'store':False,'stream':True}
+        if effort:
+            if effort not in ('minimal','low','medium','high','xhigh','max'):raise ValueError('Invalid reasoning effort.')
+            body['reasoning']={'effort':effort}
+        with request(RESOURCE+'/responses',body,token=token,stream=True) as resp:return parse_sse(resp)
     def signout(self,account):
         with self.lock:
             if self.pending:raise ValueError('Wait for sign-in to finish.')
