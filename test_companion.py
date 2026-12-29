@@ -177,6 +177,7 @@ class TestCompanion(unittest.TestCase):
             app.post('/api/chat',{'scope':'general','question':'What is armour?'})
             self.assertNotIn(self.p['id'],f.call_args.args[0])
         self.assertEqual(len(self.p['chat']),1)
+        self.assertEqual(self.p['chat'][0]['model'],app.DB['model'])
         with patch('app.complete',return_value={'answer':'Reply','scope':'character'}) as f:
             app.post('/api/chat',{'scope':'character','question':'My build?'})
             self.assertIn(self.p['id'],f.call_args.args[0])
@@ -196,6 +197,7 @@ class TestCompanion(unittest.TestCase):
         self.assertEqual(r['slots']['Boots']['priority'],'unknown')
         self.assertEqual(r['slots']['Weapon 1']['item_id'],self.p['equipped']['Weapon 1']['id'])
         self.assertEqual(r['level'],41)
+        self.assertEqual(r['model'],app.DB['model'])
         self.assertEqual(json.dumps(self.p['equipped'],sort_keys=True),before)
     def test_tags_unique_and_persistent(self):
         app.post('/api/scan/start',{'mode':'stash','label':'Gems'})

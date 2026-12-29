@@ -72,3 +72,7 @@ Original application source is [MIT licensed](LICENSE). Third-party data, tradem
 
 ## v0.8.0 — AI providers (preview)
 Choose Local Engine, Gemini API, or the official [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) flow in Settings. For ChatGPT, run Install-ChatGPT.bat (or python3 -m pip install -r requirements-chatgpt.txt), restart, select Continue with ChatGPT, consent to plan usage, then select Use this account to fetch the account model catalog. Eligible plan limits apply; no API key is required. OAuth credentials are kept outside state/backup JSON in a Windows DPAPI-protected file (owner-only file on Unix). Image inputs are supported when the chosen model accepts images; video requires Gemini. Local loot advice remains on AI errors; the app never silently switches to another paid provider. Provider changes turn off automatic AI.
+
+## v0.8.1 — Provider-aware UI
+
+Provider-neutral actions and accurate AI attribution in chat, gear reviews, memory summaries and loot. Legacy results without model metadata remain labeled AI.
