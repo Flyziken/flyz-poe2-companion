@@ -349,6 +349,38 @@ class TestCompanion(unittest.TestCase):
             mock.assert_called_with(account,'gpt-6.2-sol','loot',None,effort='low')
             app.complete('chat',model,effort='medium')
             mock.assert_called_with(account,'gpt-6.2-sol','chat',None,effort='medium')
+    def test_multi_image_chat_and_cleanup(self):
+        image={'mime':'image/png','data':'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXz0AAAAASUVORK5CYII='}
+        second=dict(image);images=[image,second]
+        with patch('app.complete',return_value={'answer':'Both images','scope':'general'}) as call:
+            result=app.post('/api/chat',{'question':'compare','images':images,'scope':'general'})
+            self.assertEqual(call.call_count,1);self.assertEqual(call.call_args.args[2],images)
+            self.assertEqual(len(result['attachments']),2)
+            self.assertEqual(len({x['name'] for x in result['attachments']}),2)
+            files=[app.DATA/'chat_media'/a['name'] for a in result['attachments']]
+            self.assertTrue(all(f.exists() for f in files))
+        self.assertEqual(len(app.message_attachments({'attachment':result['attachments'][0]})),1)
+        app.post('/api/chat/clear',{})
+        self.assertTrue(all(not f.exists() for f in files))
+        self.assertEqual(self.p['chat'],[])
+    def test_multi_vision_and_batch_image_limits(self):
+        image={'mime':'image/png','data':'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXz0AAAAASUVORK5CYII='}
+        before=dict(self.p['character'])
+        with patch('app.complete',return_value={'character':{'level':42}}) as call:
+            self.assertEqual(app.post('/api/vision',{'images':[image,image]}),{'character':{'level':42}})
+            self.assertEqual(call.call_count,1);self.assertEqual(call.call_args.args[2],[image,image])
+            self.assertEqual(self.p['character'],before)
+            with self.assertRaises(ValueError):app.post('/api/vision',{'images':[image]*11})
+            with self.assertRaises(ValueError):app.post('/api/vision',{'images':[image,{'mime':'image/png','data':'AAAA'}]})
+            with self.assertRaises(ValueError):app.post('/api/vision',{'images':[]})
+            with patch.object(app,'MAX_IMAGE_TOTAL',100):
+                with self.assertRaises(ValueError):app.post('/api/vision',{'images':[image,image]})
+            self.assertEqual(call.call_count,1)
+            app.post('/api/vision',image)
+            self.assertEqual(call.call_args.args[2],[image])
+        with patch('app.gemini_request',return_value={'candidates':[{'content':{'parts':[{'text':'{}'}]}}]}) as call:
+            app.complete('compare','gemini-helium',[image,image])
+            self.assertEqual(len(call.call_args.args[1]['contents'][0]['parts']),3)
     def test_guide_host_guard(self):
         with self.assertRaises(ValueError): app.fetch_guide('https://127.0.0.1/poe-2/')
 if __name__=='__main__': unittest.main()

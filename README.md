@@ -80,3 +80,7 @@ Provider-neutral actions and accurate AI attribution in chat, gear reviews, memo
 ## v0.9.0 — AI effort and independent chat model
 
 Chat uses Medium, build guide interpretation High, other AI jobs Low where supported. Chat model and effort can be selected independently without changing the global model. Unknown models use provider defaults.
+
+## v0.9.1 — Multiple image attachments
+
+Paste, drop or select up to 10 images (12 MB combined) in chat and character screenshot import. Images are processed together in one AI request. Individual queue removal and historical attachments are supported.

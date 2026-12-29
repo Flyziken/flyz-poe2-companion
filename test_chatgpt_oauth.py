@@ -29,9 +29,9 @@ class OAuthTest(unittest.TestCase):
                 self.assertEqual(c.models(account),[{'slug':'gpt-test','name':'Test'}])
             def send(url,body,token,stream):
                 self.assertEqual(url,o.RESOURCE+'/responses');self.assertFalse(body['store']);self.assertTrue(body['stream'])
-                self.assertEqual(body['model'],'gpt-test');self.assertEqual(body['reasoning'],{'effort':'low'});self.assertEqual(body['input'][0]['content'][1]['type'],'input_image')
+                self.assertEqual(body['model'],'gpt-test');self.assertEqual(body['reasoning'],{'effort':'low'});self.assertEqual([x['type'] for x in body['input'][0]['content']],['input_text','input_image','input_image'])
                 return io.BytesIO(b'data: {"type":"response.output_text.delta","delta":"{}"}\n\ndata: {"type":"response.completed"}\n')
-            with patch.object(o,'request',side_effect=send):self.assertEqual(c.complete(account,'gpt-test','test',{'mime':'image/png','data':'AAAA'},effort='low'),{})
+            with patch.object(o,'request',side_effect=send):self.assertEqual(c.complete(account,'gpt-test','test',[{'mime':'image/png','data':'AAAA'},{'mime':'image/jpeg','data':'BBBB'}],effort='low'),{})
             with self.assertRaises(ValueError):c.complete(account,'gpt-test','test',{'mime':'video/mp4','data':'AAAA'})
     def test_registration_state_and_pkce_loopback(self):
         import urllib.request
