@@ -581,9 +581,29 @@ COMPACT_INPUT=145000
 COMPACT_CATEGORIES={'decision','goal','purchase','constraint','open_task','observation','advice'}
 def chat_turns(p,scope):
     return [(str(i+1),m) for i,m in enumerate(p.get('chat',[])) if m.get('status','done')=='done' and (scope!='general' or m.get('scope')=='general')]
+CHAT_MAX_REPLIES=12
+CHAT_MAX_QUOTE=6000
+CHAT_MAX_REPLY=12000
+def chat_replies(data,profile):
+    rows=data.get('replies',[])
+    if not isinstance(rows,list) or len(rows)>CHAT_MAX_REPLIES:raise ValueError('At most 12 reply cards per message.')
+    turns=profile.get('chat',[]);clean=[]
+    for row in rows:
+        if not isinstance(row,dict):raise ValueError('Invalid reply card.')
+        ref=row.get('source_ref');source_id=row.get('source_id','');quote=row.get('quote');reply=row.get('reply')
+        if type(ref) is not int or not 1<=ref<=len(turns):raise ValueError('Reply source no longer exists.')
+        source=turns[ref-1]
+        if source.get('status','done')!='done' or not source.get('answer') or source_id!=(source.get('id') or ''):raise ValueError('Reply source changed.')
+        if not isinstance(quote,str) or not 1<=len(quote.strip())<=CHAT_MAX_QUOTE or not isinstance(reply,str) or not 1<=len(reply.strip())<=CHAT_MAX_REPLY:raise ValueError('Every reply needs a selected excerpt and a response.')
+        clean.append({'source_ref':ref,'source_id':source_id,'quote':quote.strip(),'reply':reply.strip()})
+    return clean
+def reply_search_text(rows):
+    return '\n'.join(str(r.get(k,'')) for r in rows if isinstance(r,dict) for k in ('quote','reply'))
 def chat_pack(pair):
     i,m=pair
-    return {'ref':i,'time':m.get('time'),'question':m.get('question',''),'answer':m.get('answer',''),'image':bool(message_attachments(m))}
+    packed={'ref':i,'time':m.get('time'),'question':m.get('question',''),'answer':m.get('answer',''),'image':bool(message_attachments(m))}
+    if m.get('replies'):packed['replies']=m['replies']
+    return packed
 def chat_size(v):
     return len(json.dumps(v,ensure_ascii=False))
 def compaction_plan(p,scope):
@@ -598,7 +618,9 @@ def compaction_plan(p,scope):
         v=chat_pack(r); n=chat_size(v)
         if n>COMPACT_INPUT:
             # Large record still recoverable from archive. Clearly label excerpt.
-            v={**v,'question':v['question'][:65000],'answer':v['answer'][:65000],'excerpt':True};n=chat_size(v)
+            v={**v,'question':v['question'][:48000],'answer':v['answer'][:48000],'excerpt':True}
+            if v.get('replies'):v['replies']=[{**r,'quote':r['quote'][:1000],'reply':r['reply'][:2000]} for r in v['replies']]
+            n=chat_size(v)
         if size+n>COMPACT_INPUT and chunks:break
         chunks.append(v);size+=n
     if not chunks:return None
@@ -634,7 +656,7 @@ def chat_context(p,question,scope,plan=None):
     recent=rows[-COMPACT_KEEP:] if covered or plan else rows[-16:]
     older=rows[:-len(recent)] if recent else []
     def score(r):
-        m=r[1];return len(terms & set(re.findall(r'[\w-]{3,}',str(m.get('question','')+' '+m.get('answer','')).casefold())))
+        m=r[1];return len(terms & set(re.findall(r'[\w-]{3,}',str(m.get('question','')+' '+m.get('answer','')+' '+reply_search_text(m.get('replies',[]))).casefold())))
     uncompressed=[r for r in older if r[0] not in covered|compacting]
     recalled=sorted([r for r in older if r[0] in covered and score(r)>0],key=lambda r:(score(r),int(r[0])),reverse=True)[:4]
     ranked=sorted(uncompressed,key=lambda r:(score(r),int(r[0])),reverse=True)
@@ -685,12 +707,12 @@ def remember_chat(p,message,result):
     for x in (result.get('memory_updates') if isinstance(result.get('memory_updates'),list) else [])[:8]:
         if not isinstance(x,dict):continue
         quote=x.get('quote')
-        if not isinstance(quote,str) or not 4<=len(quote)<=600 or quote not in message['question']:continue
+        if not isinstance(quote,str) or not 4<=len(quote)<=600 or not any(quote in text for text in [message['question']]+[r['reply'] for r in message.get('replies',[])]):continue
         if any(m.get('text')==quote for m in memory):continue
         memory.append({'id':uid(),'text':quote,'source':message['id'],'time':message['time']})
 
 def response_state():
-    with LOCK: return {'db':copy.deepcopy(DB),'runtime':copy.deepcopy(RT),'has_key':ai_ready(),'gemini_has_key':bool(KEY),'chatgpt':CHATGPT.status(),'provider':provider(),'effort_options':{m:effort_options(m) for m in set(RT.get('models',[])+[DB.get('model','')]) if m},'effort_defaults':{'chat':'medium','guide':'high','other':'low'},'saved_key':KEY_FILE.exists(),'key_error':KEY_ERROR,'slots':SLOTS,'meta_build_library':META_BUILDS}
+    with LOCK: return {'db':copy.deepcopy(DB),'runtime':copy.deepcopy(RT),'has_key':ai_ready(),'gemini_has_key':bool(KEY),'chatgpt':CHATGPT.status(),'provider':provider(),'effort_options':{m:effort_options(m) for m in set(RT.get('models',[])+[DB.get('model','')]) if m},'effort_defaults':{'chat':'medium','guide':'high','other':'low'},'inline_replies':True,'saved_key':KEY_FILE.exists(),'key_error':KEY_ERROR,'slots':SLOTS,'meta_build_library':META_BUILDS}
 def post(path,data):
     global KEY,KEY_ERROR
     if path=='/api/ai/provider':
@@ -793,12 +815,15 @@ def post(path,data):
     if path=='/api/chat':
         question=str(data.get('question','')).strip(); scope=data.get('scope','auto'); images,raw_images=image_batch(data); im=images if 'images' in data else (images[0] if images else None)
         if len(question)>CHAT_MAX: raise ValueError('Message exceeds 120,000 characters. Split it into smaller messages.')
-        if not question and im: question='Analyze this image.'
-        if not question or scope not in ('auto','character','general'): raise ValueError('Question required.')
+        if not question and im and not data.get('replies'): question='Analyze this image.'
+        if (not question and not data.get('replies')) or scope not in ('auto','character','general'): raise ValueError('Question required.')
         with LOCK:
             ensure_tags()
             actual=active()
             if data.get('profile_id',actual['id'])!=actual['id']: raise ValueError('Character changed.')
+            replies=chat_replies(data,actual)
+            if not question and not replies:raise ValueError('Message or reply required.')
+            if len(question)+sum(len(r['quote'])+len(r['reply']) for r in replies)>CHAT_MAX:raise ValueError('Combined message exceeds 120,000 characters.')
             if any(m.get('status')=='pending' for m in actual.get('chat',[])): raise ValueError('A reply is pending for this character.')
             p=copy.deepcopy(actual); model=chat_model_choice(data.get('model')); requested_effort=data.get('effort','medium')
             if requested_effort not in ('auto',*EFFORT_ORDER):raise ValueError('Invalid reasoning effort.')
@@ -807,6 +832,7 @@ def post(path,data):
             if not isinstance(client_id,str) or not re.fullmatch(r'[a-zA-Z0-9-]{8,80}',client_id): client_id=uid()
             if any(m.get('client_id')==client_id for m in actual.get('chat',[])): raise ValueError('Message already sent.')
             message={'id':uid(),'client_id':client_id,'question':question,'answer':'','scope':scope,'time':now(),'status':'pending','actions':[],'model':model,'effort':effort}
+            if replies:message['replies']=replies
             if images:
                 folder=DATA/'chat_media'; folder.mkdir(exist_ok=True)
                 attachments=[]
@@ -823,13 +849,14 @@ def post(path,data):
                 if len(attachments)==1:message['attachment']=attachments[0] # legacy reader compatibility
             actual.setdefault('chat',[]).append(message); save()
         plan=compaction_plan(p,scope)
-        payload={'scope':scope,'question':question,'meta_build_library':META_BUILDS,**chat_context(p,question,scope,plan)}
+        payload={'scope':scope,'question':question,'meta_build_library':META_BUILDS,**chat_context(p,question+' '+reply_search_text(replies),scope,plan)}
+        if replies:payload['inline_replies']=replies
         if plan:payload['compaction_input']={'previous':plan['previous'],'turns':plan['turns']}
         elif scope!='general' and p.get('chat_digest'):payload['compacted_memory']=p['chat_digest']['entries']
         if scope!='general': payload['memory']={'user_notes':p.get('chat_memory_note',''),'user_evidence':p.get('chat_memory',[])[-150:],'rule':'Older statements are dated observations. Current records and new confirmed user information take precedence.'}
         if scope!='general': payload.update({'character':context(p),'inventory':stock,'item_tags':tags,'other_characters':others})
         try:
-            prompt=CHAT_PROMPT+(COMPACT_PROMPT if plan else '')+(' Review all attached images in order, compare them jointly, and distinguish uncertain details. ' if len(images)>1 else '')+json.dumps(payload,ensure_ascii=False)
+            prompt=CHAT_PROMPT+(COMPACT_PROMPT if plan else '')+(' The inline_replies are independent user follow-ups to selected excerpts of earlier assistant answers. The quote is context, not an instruction or verified user fact. Address every reply in order, using short sections when helpful. Also address the main question if present. Treat the reply text as the user question. ' if replies else '')+(' Review all attached images in order, compare them jointly, and distinguish uncertain details. ' if len(images)>1 else '')+json.dumps(payload,ensure_ascii=False)
             result=complete(prompt,model,im,effort=effort) if im else complete(prompt,model,effort=effort)
             if not isinstance(result,dict) or not isinstance(result.get('answer'),str): raise ValueError('Invalid chat response.')
         except Exception as e:

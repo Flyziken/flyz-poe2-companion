@@ -381,6 +381,39 @@ class TestCompanion(unittest.TestCase):
         with patch('app.gemini_request',return_value={'candidates':[{'content':{'parts':[{'text':'{}'}]}}]}) as call:
             app.complete('compare','gemini-helium',[image,image])
             self.assertEqual(len(call.call_args.args[1]['contents'][0]['parts']),3)
+    def test_inline_reply_batch_and_memory(self):
+        self.p['chat']=[
+          {'id':'source-a','question':'build','answer':'**First recommendation**: use sword.','scope':'character','status':'done'},
+          {'id':'source-b','question':'gear','answer':'Second recommendation: get life.','scope':'character','status':'done'}]
+        replies=[
+          {'source_ref':1,'source_id':'source-a','quote':'First recommendation','reply':'Sword already equipped.'},
+          {'source_ref':1,'source_id':'source-a','quote':'use sword','reply':'What about my other weapon?'},
+          {'source_ref':2,'source_id':'source-b','quote':'Second recommendation','reply':'My life is 1163.'},
+          {'source_ref':2,'source_id':'source-b','quote':'get life','reply':'Which ring should I replace?'}]
+        with patch('app.complete',return_value={'answer':'Four answers','scope':'character','memory_updates':[{'quote':'Sword already equipped.'},{'quote':'First recommendation'}]}) as call:
+            result=app.post('/api/chat',{'question':'','scope':'character','replies':replies})
+            self.assertEqual(call.call_count,1)
+            self.assertEqual(result['replies'],replies)
+            payload=json.loads(call.call_args.args[0][call.call_args.args[0].index('{"scope":'):])
+            self.assertEqual(payload['inline_replies'],replies);self.assertEqual(payload['question'],'')
+            self.assertEqual(app.chat_pack(('3',result))['replies'],replies)
+            self.assertEqual([m['text'] for m in self.p['chat_memory']],['Sword already equipped.'])
+        with patch('app.complete',return_value={'answer':'ok','scope':'general'}) as call:
+            app.post('/api/chat',{'question':'One more thing','scope':'general','replies':replies})
+            self.assertEqual(call.call_count,1)
+    def test_inline_reply_validation_and_legacy_source(self):
+        self.p['chat']=[{'answer':'Older answer','question':'before','scope':'character'}]
+        row={'source_ref':1,'source_id':'','quote':'Older answer','reply':'my reply'}
+        with patch('app.complete',return_value={'answer':'ok','scope':'character'}) as call:
+            for bad in [{**row,'source_ref':2},{**row,'source_id':'wrong'},{**row,'reply':'   '},{**row,'quote':'x'*6001}]:
+                with self.assertRaises(ValueError):app.post('/api/chat',{'replies':[bad]})
+            with self.assertRaises(ValueError):app.post('/api/chat',{'replies':[row]*13})
+            self.assertEqual(call.call_count,0)
+            reply={**row,'reply':'x'*12000}
+            with self.assertRaises(ValueError):app.post('/api/chat',{'question':'x'*115000,'replies':[reply]})
+            result=app.post('/api/chat',{'replies':[row]})
+            self.assertEqual(result['replies'],[row])
+            self.assertEqual(call.call_count,1)
     def test_guide_host_guard(self):
         with self.assertRaises(ValueError): app.fetch_guide('https://127.0.0.1/poe-2/')
 if __name__=='__main__': unittest.main()

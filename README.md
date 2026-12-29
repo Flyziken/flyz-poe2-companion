@@ -84,3 +84,7 @@ Chat uses Medium, build guide interpretation High, other AI jobs Low where suppo
 ## v0.9.1 — Multiple image attachments
 
 Paste, drop or select up to 10 images (12 MB combined) in chat and character screenshot import. Images are processed together in one AI request. Individual queue removal and historical attachments are supported.
+
+## v0.9.2 — Inline reply cards
+
+Select an excerpt in an AI response and click Reply. Add multiple independent reply cards and send them in one request. Each reply retains its source turn and selected excerpt.
